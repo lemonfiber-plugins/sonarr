@@ -15,7 +15,7 @@ speaks lemonfiber's `indexer.pull` and `library.curate` contracts in front of it
 Rust crate built
 on the core's adapter kit and on
 [adapter-kit-servarr](https://github.com/lemonfiber/adapter-kit-servarr), into the
-image `ghcr.io/lemonfiber/sonarr-adapter`, published from every commit on `main`
+image `ghcr.io/lemonfiber-plugins/sonarr`, published from every commit on `main`
 and from each tag the release train cuts. lemonfiber mints the key
 Sonarr answers its API to, hands it to Sonarr as `SONARR__AUTH__APIKEY` and to the
 adapter in its `upstream.json`, and to nothing else. Told about an NZBHydra2 over
