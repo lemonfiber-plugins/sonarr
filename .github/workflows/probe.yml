@@ -1,0 +1,27 @@
+name: probe
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  catalogue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: The catalogue from the runner and from inside Sonarr
+        run: |
+          set -u
+          docker network create probe >/dev/null
+          docker run -d --name sonarr --network probe -p 127.0.0.1:8989:8989 lscr.io/linuxserver/sonarr@sha256:44b06045a98bc1f237b9ffefc4b28dab64cb29305e4a2a94875ae93b5224e4cc >/dev/null
+          for _ in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:8989/ping && break; sleep 2; done
+          key=$(docker exec sonarr sh -c "sed -n 's:.*<ApiKey>\(.*\)</ApiKey>.*:\1:p' /config/config.xml")
+          echo "::group::from the runner"
+          curl -s -o /tmp/r.json -w "status=%{http_code} type=%{content_type} time=%{time_total} ip=%{remote_ip}\n" --max-time 30 "https://skyhook.sonarr.tv/v1/tvdb/search/en/?term=conformance"; head -c 400 /tmp/r.json; echo
+          getent ahosts skyhook.sonarr.tv | head -3
+          echo "::endgroup::"
+          echo "::group::Sonarr's lookup"
+          curl -s -o /tmp/l.json -w "status=%{http_code} type=%{content_type} time=%{time_total}\n" --max-time 120 -H "X-Api-Key: $key" "http://127.0.0.1:8989/api/v3/series/lookup?term=conformance"; head -c 1500 /tmp/l.json; echo
+          echo "::endgroup::"
+          echo "::group::Sonarr's log about the lookup"
+          docker logs sonarr 2>&1 | grep -iE "skyhook|lookup|search|exception|error|warn" | tail -40
+          echo "::endgroup::"
+          docker rm -fv sonarr >/dev/null
