@@ -2,26 +2,44 @@ name: probe
 on: [pull_request]
 permissions:
   contents: read
+  actions: read
 jobs:
-  catalogue:
+  live:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 40
     steps:
-      - name: The catalogue from the runner and from inside Sonarr
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: first-party-plugin-lemonfiber
+          path: .lemonfiber/
+          run-id: 50192997343
+          github-token: ${{ github.token }}
+      - name: Every recording taken again, each container's log kept
         run: |
           set -u
-          docker network create probe >/dev/null
-          docker run -d --name sonarr --network probe -p 127.0.0.1:8989:8989 lscr.io/linuxserver/sonarr@sha256:44b06045a98bc1f237b9ffefc4b28dab64cb29305e4a2a94875ae93b5224e4cc >/dev/null
-          for _ in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:8989/ping && break; sleep 2; done
-          key=$(docker exec sonarr sh -c "sed -n 's:.*<ApiKey>\(.*\)</ApiKey>.*:\1:p' /config/config.xml")
-          echo "::group::from the runner"
-          curl -s -o /tmp/r.json -w "status=%{http_code} type=%{content_type} time=%{time_total} ip=%{remote_ip}\n" --max-time 30 "https://skyhook.sonarr.tv/v1/tvdb/search/en/?term=conformance"; head -c 400 /tmp/r.json; echo
-          getent ahosts skyhook.sonarr.tv | head -3
-          echo "::endgroup::"
-          echo "::group::Sonarr's lookup"
-          curl -s -o /tmp/l.json -w "status=%{http_code} type=%{content_type} time=%{time_total}\n" --max-time 120 -H "X-Api-Key: $key" "http://127.0.0.1:8989/api/v3/series/lookup?term=conformance"; head -c 1500 /tmp/l.json; echo
-          echo "::endgroup::"
-          echo "::group::Sonarr's log about the lookup"
-          docker logs sonarr 2>&1 | grep -iE "skyhook|lookup|search|exception|error|warn" | tail -40
-          echo "::endgroup::"
-          docker rm -fv sonarr >/dev/null
+          lemonfiber=.lemonfiber/c1e4f4a30a803d0dd015089def0d065f6b95f1ea/x86_64-unknown-linux-gnu/lemonfiber
+          chmod +x "$lemonfiber"
+          docker build -q -t probe-built .
+          docker pull -q lscr.io/linuxserver/sonarr@sha256:44b06045a98bc1f237b9ffefc4b28dab64cb29305e4a2a94875ae93b5224e4cc
+          mkdir -p /tmp/kept
+          docker events --filter type=container --filter event=start --format '{{.Actor.ID}} {{index .Actor.Attributes "name"}}' > /tmp/kept/.events &
+          ( tail -f /tmp/kept/.events | while read -r id name; do docker logs -t -f "$id" > "/tmp/kept/$name.log" 2>&1 & done ) &
+          start=$(date -u +%FT%TZ)
+          "$lemonfiber" plugin record . --check --adapter probe-built > /tmp/kept/record.log 2>&1; echo "exit=$?" >> /tmp/kept/record.log
+          sleep 2
+          echo "started $start"
+          grep -n "lookup" /tmp/kept/record.log | cut -c1-600
+          for log in /tmp/kept/*.log; do
+            echo "::group::$log"
+            grep -n -iE "lookup|skyhook|series/lookup|exception|error|warn|timed out|timeout|problem" "$log" | grep -viE "migrat" | cut -c1-500 | tail -60
+            echo "::endgroup::"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: probe-logs
+          path: /tmp/kept/
+          retention-days: 2
