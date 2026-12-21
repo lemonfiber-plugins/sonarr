@@ -1,0 +1,14 @@
+{
+  "port": 443,
+  "tls": true,
+  "headers": {},
+  "answers": [
+    {
+      "method": "GET",
+      "path": "/v1/tvdb/search/en/",
+      "query": "term=conformance",
+      "status": 200,
+      "body": []
+    }
+  ]
+}

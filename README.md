@@ -31,6 +31,7 @@ lemonfiber minted for NZBHydra2.
 | `src/` | The adapter |
 | `conformance/indexer.pull@1/` | The adapter's answer to each conformance case, in front of the pinned Sonarr |
 | `conformance/library.curate@1/` | The adapter's answer to each conformance case, in front of the pinned Sonarr |
+| `stand-ins/` | What the hosts Sonarr reaches outside the stack answer while it is recorded |
 | `Dockerfile` | The adapter's image |
 | `targets.toml` | The lemonfiber its checks run against, and the core the adapter is built on |
 | `proofs.json` | What those checks said, committed |
