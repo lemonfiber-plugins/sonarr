@@ -158,11 +158,11 @@ async fn every_case_its_upstream_is_asked_is_recorded_and_read_as_the_core_reads
     let pinned = pinned();
     let spoken = spoken();
     let files = files();
-    assert_eq!(spoken, ["indexer.pull@1", "library.curate@1"]);
+    assert_eq!(spoken, ["indexer.pull@1.1", "library.curate@1.11"]);
     let mut faults = Vec::new();
     for capability in lemonfiber_contract::capabilities::all() {
         let named = lemonfiber_contract::spoken(capability.name, capability.major);
-        if !spoken.contains(&named) {
+        if !lemonfiber_contract::speaks(&spoken, capability.name, capability.major) {
             continue;
         }
         let asked = filed(&capability, &files);
@@ -249,4 +249,24 @@ fn the_adapter_names_the_release_and_digest_its_recordings_were_taken_from() {
             .collect::<Vec<_>>(),
         [(text(&upstream, "tag"), text(&upstream, "digest"))]
     );
+}
+
+#[test]
+fn the_adapter_says_it_speaks_each_contract_exactly_as_the_manifest_names_it() {
+    let speakers: Vec<Vec<String>> = services()
+        .iter()
+        .filter_map(|one| one.get("speaks").and_then(toml::Value::as_array))
+        .map(|speaks| {
+            speaks
+                .iter()
+                .filter_map(toml::Value::as_str)
+                .map(str::to_owned)
+                .collect()
+        })
+        .collect();
+    assert_eq!(speakers.len(), 1, "{speakers:?}");
+    let declared: std::collections::BTreeSet<String> = speakers.into_iter().flatten().collect();
+    let said: std::collections::BTreeSet<String> = spoken().into_iter().collect();
+    assert!(!declared.is_empty());
+    assert_eq!(said, declared);
 }

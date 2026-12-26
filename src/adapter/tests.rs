@@ -84,7 +84,7 @@ async fn answered(
 #[test]
 fn it_speaks_the_curator_contracts_and_names_the_release_its_recordings_were_taken_from() {
     let said = about();
-    assert_eq!(said.speaks, ["indexer.pull@1", "library.curate@1"]);
+    assert_eq!(said.speaks, ["indexer.pull@1.1", "library.curate@1.11"]);
     assert_eq!(said.upstream, UPSTREAM);
     assert_eq!(
         said.releases
